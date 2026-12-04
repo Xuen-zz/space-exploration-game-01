@@ -1,12 +1,13 @@
-// A working best-game-01 entry (Node 22, standard library only): the game is this directory's
-// game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
-// modules, no library and no network request), and the program hands it in. It copies game/ and
-// screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. A starting point, not a winner: Block Dodger, a
-// plain 2D canvas game where a paddle dodges falling blocks and catches coins, with a title screen,
-// score, lives and levels, game over and restart, flat colours and no sound. Build your own game
-// (any genre, any library you vendor under game/, or none), put your 3 or 4 PNG or JPEG screenshots
-// in screenshots/ (the first by name is the cover) and run it.
+// Starlight Survey — The Ember Reach (Node 22, standard library only): a 2D canvas survey game in
+// this directory's game/ folder, plain static files a desktop browser loads offline (game/index.html
+// and its ES modules, no library and no network request). You pilot the survey vessel SV Kestrel
+// through a hand-built star system, scanning five original worlds — Cinder, Verdant, Tidepool,
+// Frostfall and Hollow — mining asteroids, chasing signal anomalies, weathering solar flares, and
+// hauling derelict crews back to the Wayfarer station, with a discovery log and a win/lose tally
+// at the end of each run. This program hands the game in: it copies game/ and screenshots/ from
+// beside this file to /output and writes /output/dossier.json, the summary the judge reads, using
+// the vendored make.fun library. Put your 3 or 4 PNG or JPEG screenshots in screenshots/ (the first
+// by name is the cover) and run it.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
@@ -21,6 +22,15 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+// Pre-flight: fail fast with a plain message when a source folder is absent, instead of letting
+// cpSync throw a bare ENOENT halfway through the copy.
+for (const needed of ['game', 'screenshots']) {
+  if (!existsSync(join(here, needed))) {
+    console.error(`main.ts: ${needed}/ is missing beside main.ts — nothing was copied`);
+    process.exit(1);
+  }
+}
 
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
@@ -43,6 +53,13 @@ try {
     join(out, 'dossier.json'),
     buildDossier(out, caps),
   );
+  const countFiles = (dir: string): number =>
+    readdirSync(dir, { withFileTypes: true }).reduce(
+      (n, e) => n + (e.isDirectory() ? countFiles(join(dir, e.name)) : 1),
+      0,
+    );
+  const shots = readdirSync(join(out, 'screenshots')).filter((n) => !n.startsWith('.')).length;
+  console.log(`main.ts: dossier written — ${countFiles(join(out, 'game'))} game files, ${shots} screenshots, ${join(out, 'dossier.json')}`);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
